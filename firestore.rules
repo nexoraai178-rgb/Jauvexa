@@ -1,14 +1,30 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /users/{userId} {
-      allow read: if request.auth != null && request.auth.uid == userId;
-      allow write: if false; // All privileged writes go through the trusted backend.
-      match /{document=**} {
-        allow read, write: if false; // Backend uses Firebase Admin SDK.
-      }
+    function signedIn() {
+      return request.auth != null;
     }
-    match /paymentOrders/{orderId} {
+
+    match /users/{userId} {
+      allow read: if signedIn() && request.auth.uid == userId;
+      // Access/payment/admin fields must only be changed by trusted server code.
+      allow create, update, delete: if false;
+    }
+
+    match /projects/{projectId} {
+      allow read: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid;
+      allow update, delete: if signedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerUid == resource.data.ownerUid;
+    }
+
+    match /payments/{paymentId} {
+      allow read, write: if false;
+    }
+
+    match /{document=**} {
       allow read, write: if false;
     }
   }
